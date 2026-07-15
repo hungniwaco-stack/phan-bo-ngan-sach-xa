@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  username     String     @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
+}
+
+model BudgetPeriod {
+  id          String           @id @default(uuid())
+  name        String           // e.g., "Đợt 1 năm 2024"
+  totalAmount Float
+  source      String           // e.g., "Chi thường xuyên", "Đầu tư công", "Chương trình MTQG"
+  domain      String?          // e.g., "Lĩnh vực Giáo dục", có thể để null
+  startDate   DateTime?
+  endDate     DateTime?
+  notes       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  plans       AllocationPlan[]
+}
+
+model Category {
+  id              String           @id @default(uuid())
+  name            String
+  type            String           // "PERCENT" (cố định) hoặc "FORMULA" (công thức biến số)
+  fixedPercentage Float?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  criteria        Criterion[]
+  allocationItems AllocationItem[]
+}
+
+model Criterion {
+  id         String   @id @default(uuid())
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String   // e.g., "Số hộ nghèo", "Dân số"
+  weight     Float    // Trọng số hoặc mức tiền tính cho 1 đơn vị
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model AllocationPlan {
+  id             String           @id @default(uuid())
+  budgetPeriodId String
+  budgetPeriod   BudgetPeriod     @relation(fields: [budgetPeriodId], references: [id], onDelete: Cascade)
+  status         String           @default("DRAFT") // DRAFT, PENDING, APPROVED, ISSUED
+  notes          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  items          AllocationItem[]
+  auditLogs      AuditLog[]
+}
+
+model AllocationItem {
+  id         String         @id @default(uuid())
+  planId     String
+  plan       AllocationPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  amount     Float
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model AuditLog {
+  id        String          @id @default(uuid())
+  planId    String?
+  plan      AllocationPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id])
+  action    String          // e.g., "CREATE_PLAN", "UPDATE_ITEM", "CHANGE_STATUS"
+  field     String?         // Tên trường bị thay đổi, vd: "amount"
+  oldValue  String?
+  newValue  String?
+  timestamp DateTime        @default(now())
+}
